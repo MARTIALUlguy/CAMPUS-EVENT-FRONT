@@ -1,16 +1,21 @@
 import { useState } from "react";
 import { createRegistration } from "../services/api";
+import { AlertCircleIcon, CheckCircleIcon } from "./icons";
 
 export function RegistrationForm({
-                                     students,
-                                     events,
-                                     selectedEventId,
-                                     onEventChange,
-                                     onRegistrationCreated,
-                                 }) {
+    students,
+    events,
+    selectedEventId,
+    onEventChange,
+    onRegistrationCreated,
+}) {
     const [studentId, setStudentId] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const [feedback, setFeedback] = useState(null);
+
+    const availableEvents = events.filter((event) => event.available_seats > 0);
+    const selectedEvent = events.find((e) => String(e.id) === String(selectedEventId));
+    const selectedEventFull = selectedEvent && selectedEvent.available_seats <= 0;
 
     async function handleSubmit(e) {
         e.preventDefault();
@@ -21,8 +26,8 @@ export function RegistrationForm({
             const created = await createRegistration(studentId, selectedEventId);
             setFeedback({
                 type: "success",
-                title: "Demande enregistrée",
-                message: `Inscription n°${created.id} créée avec le statut « ${created.status} ».`,
+                title: "Inscription enregistrée",
+                message: `Votre demande n°${created.id} a bien été créée. Elle est actuellement « ${created.status} » — vous serez informé(e) lors de sa validation.`,
             });
             setStudentId("");
             onEventChange("");
@@ -30,7 +35,7 @@ export function RegistrationForm({
         } catch (err) {
             setFeedback({
                 type: "error",
-                title: err.status ? `Rejet de la demande (Code ${err.status})` : "Erreur",
+                title: "Impossible d'enregistrer l'inscription",
                 message: err.message,
             });
         } finally {
@@ -39,17 +44,22 @@ export function RegistrationForm({
     }
 
     return (
-        <form className="dsfr-box form-box" onSubmit={handleSubmit}>
-            <div className="box-header">
+        <form
+            id="inscription-form"
+            className="panel-card"
+            onSubmit={handleSubmit}
+            aria-label="Formulaire d'inscription à un événement"
+        >
+            <div className="panel-head">
                 <h3>Nouvelle inscription</h3>
-                <p>Tous les champs sont obligatoires.</p>
+                <p>Choisissez un étudiant et un événement, puis validez votre demande.</p>
             </div>
 
-            <div className="dsfr-form-group">
-                <label htmlFor="student-select">Étudiant concerné</label>
+            <div className="form-group">
+                <label htmlFor="student-select">Étudiant</label>
                 <select
                     id="student-select"
-                    className="dsfr-select"
+                    className="form-select"
                     value={studentId}
                     onChange={(e) => setStudentId(e.target.value)}
                     required
@@ -57,45 +67,69 @@ export function RegistrationForm({
                     <option value="">Sélectionner un étudiant</option>
                     {students.map((student) => (
                         <option key={student.id} value={student.id}>
-                            {student.last_name.toUpperCase()} {student.first_name} ({student.student_number})
+                            {student.last_name.toUpperCase()} {student.first_name} (
+                            {student.student_number})
                         </option>
                     ))}
                 </select>
             </div>
 
-            <div className="dsfr-form-group">
-                <label htmlFor="event-select">Événement universitaire</label>
+            <div className="form-group">
+                <label htmlFor="event-select">Événement</label>
                 <select
                     id="event-select"
-                    className="dsfr-select"
+                    className="form-select"
                     value={selectedEventId}
                     onChange={(e) => onEventChange(e.target.value)}
                     required
+                    aria-describedby={selectedEventFull ? "event-full-hint" : undefined}
                 >
                     <option value="">Sélectionner un événement</option>
-                    {events.map((event) => (
+                    {availableEvents.map((event) => (
                         <option key={event.id} value={event.id}>
                             {event.title} — {event.available_seats} place(s) disponible(s)
                         </option>
                     ))}
+                    {selectedEventFull && (
+                        <option value={selectedEvent.id}>
+                            {selectedEvent.title} — complet
+                        </option>
+                    )}
                 </select>
+                {selectedEventFull && (
+                    <p id="event-full-hint" className="form-hint">
+                        Cet événement est complet : choisissez-en un autre pour vous inscrire.
+                    </p>
+                )}
             </div>
 
             <button
                 type="submit"
-                className="dsfr-btn dsfr-btn-primary dsfr-btn-full"
-                disabled={submitting || !studentId || !selectedEventId}
+                className="btn btn-primary btn-block"
+                disabled={submitting || !studentId || !selectedEventId || selectedEventFull}
             >
-                {submitting ? "Enregistrement..." : "Valider l'inscription"}
+                {submitting ? (
+                    <>
+                        <span className="spinner" aria-hidden="true" />
+                        Enregistrement en cours…
+                    </>
+                ) : (
+                    "Valider l'inscription"
+                )}
             </button>
 
             {feedback && (
                 <div
-                    className={`dsfr-callout ${
-                        feedback.type === "success" ? "callout-success" : "callout-error"
+                    className={`feedback ${
+                        feedback.type === "success" ? "feedback-success" : "feedback-error"
                     }`}
-                    role="status"
+                    role={feedback.type === "success" ? "status" : "alert"}
                 >
+                    {feedback.type === "success" ? (
+                        <CheckCircleIcon size={19} />
+                    ) : (
+                        <AlertCircleIcon size={19} />
+                    )}
                     <div>
                         <strong>{feedback.title}</strong>
                         <p>{feedback.message}</p>

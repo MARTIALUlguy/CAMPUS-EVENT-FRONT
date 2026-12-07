@@ -1,167 +1,212 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  fetchEvents,
-  fetchRegistrations,
-  fetchStudents,
+    fetchEvents,
+    fetchRegistrations,
+    fetchStudents,
 } from "./services/api";
-import { EventList } from "./components/EventList";
+import { Header } from "./components/Header";
+import { Hero } from "./components/Hero";
+import { StatsBar } from "./components/StatsBar";
+import { EventCalendar } from "./components/EventCalendar";
+import { EventList, ErrorBanner, EmptyState } from "./components/EventList";
 import { RegistrationForm } from "./components/RegistrationForm";
 import { RegistrationList } from "./components/RegistrationList";
+import { CalendarIcon, InboxIcon } from "./components/icons";
 import "./App.css";
 
-export default function App() {
-  const [events, setEvents] = useState([]);
-  const [students, setStudents] = useState([]);
-  const [registrations, setRegistrations] = useState([]);
-  const [selectedEventId, setSelectedEventId] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [apiError, setApiError] = useState(null);
-
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
-    setApiError(null);
-
-    try {
-      const [eventsData, studentsData, registrationsData] = await Promise.all([
-        fetchEvents(),
-        fetchStudents(),
-        fetchRegistrations(),
-      ]);
-      setEvents(eventsData);
-      setStudents(studentsData);
-      setRegistrations(registrationsData);
-    } catch (err) {
-      setApiError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadAllData();
-  }, [loadAllData]);
-
-  function handleSelectEvent(eventId) {
-    setSelectedEventId(String(eventId));
-    const section = document.getElementById("gestion-section");
+function scrollToSection(sectionId) {
+    const section = document.getElementById(sectionId);
     if (section) {
-      section.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        section.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-  }
+}
 
-  const totalCapacity = events.reduce((sum, e) => sum + e.capacity, 0);
-  const totalAvailable = events.reduce((sum, e) => sum + e.available_seats, 0);
-  const occupancyRate =
-      totalCapacity > 0
-          ? Math.round(((totalCapacity - totalAvailable) / totalCapacity) * 100)
-          : 0;
-  const pendingCount = registrations.filter((r) => r.status === "pending").length;
+export default function App() {
+    const [events, setEvents] = useState([]);
+    const [students, setStudents] = useState([]);
+    const [registrations, setRegistrations] = useState([]);
+    const [selectedEventId, setSelectedEventId] = useState("");
+    const [loading, setLoading] = useState(true);
+    const [apiError, setApiError] = useState(null);
 
-  return (
-      <div className="dsfr-page">
-        <div className="tricolore-bar" aria-hidden="true">
-          <span className="bar-blue" />
-          <span className="bar-white" />
-          <span className="bar-red" />
-        </div>
+    const loadAllData = useCallback(async () => {
+        setLoading(true);
+        setApiError(null);
 
-        <header className="dsfr-header">
-          <div className="dsfr-container header-inner">
-            <div className="header-identity">
-              <div className="institution-block">
-                <span className="institution-label">SYSTÈME D'INFORMATION UNIVERSITAIRE</span>
-              </div>
-              <div className="service-title">
-                <h1>CAMPUS EVENT</h1>
-                <p>Gestion centralisée des événements et des inscriptions étudiantes</p>
-              </div>
-            </div>
+        try {
+            const [eventsData, studentsData, registrationsData] = await Promise.all([
+                fetchEvents(),
+                fetchStudents(),
+                fetchRegistrations(),
+            ]);
+            setEvents(eventsData);
+            setStudents(studentsData);
+            setRegistrations(registrationsData);
+        } catch (err) {
+            setApiError(err.message);
+        } finally {
+            setLoading(false);
+        }
+    }, []);
 
-            <div className="header-tools">
-            <span className={`service-status ${apiError ? "status-offline" : "status-online"}`}>
-              {apiError ? "API hors ligne" : "API opérationnelle"}
-            </span>
-              <button
-                  type="button"
-                  className="dsfr-btn dsfr-btn-secondary"
-                  onClick={loadAllData}
-                  disabled={loading}
-              >
-                {loading ? "Actualisation..." : "Actualiser les données"}
-              </button>
-            </div>
-          </div>
-        </header>
+    useEffect(() => {
+        // Chargement initial des données depuis l'API : motif volontaire.
+        // oxlint-disable-next-line react/set-state-in-effect
+        loadAllData();
+    }, [loadAllData]);
 
-        <main className="dsfr-container main-content">
-          {!apiError && !loading && (
-              <section className="kpi-strip" aria-label="Synthèse de l'activité">
-                <div className="kpi-tile">
-                  <span className="kpi-title">Événements programmés</span>
-                  <span className="kpi-number">{events.length}</span>
-                  <span className="kpi-caption">
-                {events.filter((e) => e.available_seats > 0).length} ouvert(s) à l'inscription
-              </span>
-                </div>
+    // Depuis le calendrier ou les cartes : sélectionne l'événement
+    // puis rejoint le formulaire d'inscription.
+    function handleSelectEvent(eventId) {
+        setSelectedEventId(String(eventId));
+        scrollToSection("inscriptions");
+    }
 
-                <div className="kpi-tile">
-                  <span className="kpi-title">Places disponibles</span>
-                  <span className="kpi-number">
-                {totalAvailable} <small>/ {totalCapacity}</small>
-              </span>
-                  <span className="kpi-caption">Taux de remplissage : {occupancyRate} %</span>
-                </div>
+    // Depuis l'accueil : sélectionne l'événement et affiche son
+    // détail dans le calendrier.
+    function handleSelectEventFromHero(eventId) {
+        setSelectedEventId(String(eventId));
+        scrollToSection("evenements");
+    }
 
-                <div className="kpi-tile">
-                  <span className="kpi-title">Inscriptions enregistrées</span>
-                  <span className="kpi-number">{registrations.length}</span>
-                  <span className="kpi-caption">{pendingCount} dossier(s) en attente</span>
-                </div>
-              </section>
-          )}
+    return (
+        <div className="page">
+            <a href="#evenements" className="skip-link">
+                Aller au contenu principal
+            </a>
 
-          <section className="page-section">
-            <div className="section-title-block">
-              <h2>Catalogue des événements</h2>
-              <p>Consultez les disponibilités et sélectionnez un événement pour inscrire un étudiant.</p>
-            </div>
-
-            <EventList
-                events={events}
+            <Header
+                apiOnline={!apiError}
                 loading={loading}
-                error={apiError}
-                selectedEventId={selectedEventId}
-                onSelectEvent={handleSelectEvent}
-                onRetry={loadAllData}
+                onRefresh={loadAllData}
             />
-          </section>
 
-          {!apiError && (
-              <section id="gestion-section" className="page-section">
-                <div className="section-title-block">
-                  <h2>Gestion des inscriptions</h2>
-                  <p>Enregistrement des demandes et validation administrative.</p>
+            <main id="contenu" className="container main-content">
+                <Hero
+                    events={events}
+                    loading={loading}
+                    onSelectEvent={handleSelectEventFromHero}
+                />
+
+                <StatsBar events={events} registrations={registrations} loading={loading} />
+
+                <section id="evenements" className="anchor-section" aria-label="Événements du campus">
+                    <div className="section-head">
+                        <p className="section-kicker">Agenda du campus</p>
+                        <h2>Explorez les événements du calendrier</h2>
+                        <p className="section-sub">
+                            Naviguez de mois en mois, cliquez sur un événement pour découvrir
+                            tous ses détails et vérifier les places disponibles.
+                        </p>
+                    </div>
+
+                    {apiError && !loading ? (
+                        <ErrorBanner
+                            title="Impossible de récupérer les événements"
+                            message={apiError}
+                            onRetry={loadAllData}
+                            retryLabel="Actualiser la connexion"
+                        />
+                    ) : (
+                        <>
+                            <EventCalendar
+                                events={events}
+                                loading={loading}
+                                selectedEventId={selectedEventId}
+                                onSelectEvent={handleSelectEvent}
+                            />
+
+                            <div style={{ marginTop: "2.75rem" }}>
+                                <div className="section-head">
+                                    <h2>Tous les événements</h2>
+                                    <p className="section-sub">
+                                        Vue d'ensemble du programme, événements complets compris.
+                                    </p>
+                                </div>
+                                <EventList
+                                    events={events}
+                                    loading={loading}
+                                    error={null}
+                                    selectedEventId={selectedEventId}
+                                    onSelectEvent={handleSelectEvent}
+                                    onRetry={loadAllData}
+                                />
+                            </div>
+                        </>
+                    )}
+                </section>
+
+                {!apiError && (
+                    <section
+                        id="inscriptions"
+                        className="anchor-section"
+                        aria-label="Gestion des inscriptions"
+                    >
+                        <div className="section-head">
+                            <p className="section-kicker">Votre participation</p>
+                            <h2>Inscrivez-vous en quelques clics</h2>
+                            <p className="section-sub">
+                                Enregistrez une demande d'inscription puis suivez son statut
+                                dans le registre ci-dessous.
+                            </p>
+                        </div>
+
+                        {loading ? (
+                            <div className="loading-panel" role="status">
+                                <span className="spinner" aria-hidden="true" />
+                                Préparation du formulaire…
+                            </div>
+                        ) : (
+                            <div className="management-layout">
+                                <RegistrationForm
+                                    students={students}
+                                    events={events}
+                                    selectedEventId={selectedEventId}
+                                    onEventChange={setSelectedEventId}
+                                    onRegistrationCreated={loadAllData}
+                                />
+
+                                <div id="registre" className="anchor-section">
+                                    {registrations.length === 0 && !loading ? (
+                                        <EmptyState
+                                            icon={<InboxIcon size={34} />}
+                                            message="Aucune inscription enregistrée pour le moment."
+                                        />
+                                    ) : (
+                                        <RegistrationList
+                                            registrations={registrations}
+                                            students={students}
+                                            events={events}
+                                            onStatusUpdated={loadAllData}
+                                        />
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </section>
+                )}
+
+                {apiError && !loading && (
+                    <ErrorBanner
+                        title="Service actuellement indisponible"
+                        message={`${apiError} Les inscriptions et le registre réapparaîtront dès que la connexion sera rétablie.`}
+                        onRetry={loadAllData}
+                        retryLabel="Réessayer la connexion"
+                    />
+                )}
+            </main>
+
+            <footer className="site-footer">
+                <div className="container footer-inner">
+                    <span className="footer-brand">
+                        <CalendarIcon size={16} />
+                        CAMPUS EVENT
+                    </span>
+                    <span>
+                        Plateforme universitaire d'événements — propulsée par la vie étudiante.
+                    </span>
                 </div>
-
-                <div className="management-layout">
-                  <RegistrationForm
-                      students={students}
-                      events={events}
-                      selectedEventId={selectedEventId}
-                      onEventChange={setSelectedEventId}
-                      onRegistrationCreated={loadAllData}
-                  />
-
-                  <RegistrationList
-                      registrations={registrations}
-                      students={students}
-                      events={events}
-                      onStatusUpdated={loadAllData}
-                  />
-                </div>
-              </section>
-          )}
-        </main>
-      </div>
-  );
+            </footer>
+        </div>
+    );
 }

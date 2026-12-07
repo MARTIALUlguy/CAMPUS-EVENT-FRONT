@@ -1,33 +1,51 @@
+import { InboxIcon } from "./icons";
 import { EventCard } from "./EventCard";
+
+export function ErrorBanner({ title, message, onRetry, retryLabel = "Réessayer" }) {
+    return (
+        <div className="error-banner" role="alert">
+            <div>
+                <strong>{title}</strong>
+                <p>{message}</p>
+            </div>
+            {onRetry && (
+                <button type="button" className="btn btn-danger-ghost" onClick={onRetry}>
+                    {retryLabel}
+                </button>
+            )}
+        </div>
+    );
+}
+
+export function EmptyState({ icon, message }) {
+    return (
+        <div className="empty-state">
+            {icon}
+            <p>{message}</p>
+        </div>
+    );
+}
 
 export function EventList({ events, loading, error, selectedEventId, onSelectEvent, onRetry }) {
     if (loading) {
         return (
-            <div className="dsfr-box empty-box">
-                <p>Chargement du catalogue des événements...</p>
+            <div className="loading-panel" role="status">
+                <span className="spinner" aria-hidden="true" />
+                Chargement des événements…
             </div>
         );
     }
 
     if (error) {
-        return (
-            <div className="dsfr-callout callout-error" role="alert">
-                <div>
-                    <strong>Service indisponible</strong>
-                    <p>{error}</p>
-                </div>
-                <button type="button" className="dsfr-btn dsfr-btn-secondary" onClick={onRetry}>
-                    Actualiser la connexion
-                </button>
-            </div>
-        );
+        return <ErrorBanner title="Service indisponible" message={error} onRetry={onRetry} />;
     }
 
     if (events.length === 0) {
         return (
-            <div className="dsfr-box empty-box">
-                <p>Aucun événement n'est actuellement publié.</p>
-            </div>
+            <EmptyState
+                icon={<InboxIcon size={34} />}
+                message="Aucun événement n'est actuellement publié."
+            />
         );
     }
 
